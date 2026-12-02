@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self' file:; style-src 'self' file:; img-src 'self' blob: data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <meta
+      name="description"
+      content="Six seedable magic effects. Compose, scrub, and export transparent sprite sheets and Godot scenes, entirely offline."
+    />
+    <title>Sigil Loom · Spell workbench</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="studio.css" />
+    <script src="spells.js" defer></script>
+    <script src="atlas.js" defer></script>
+    <script src="studio.js" defer></script>
+  </head>
+  <body>
+    <header class="mast">
+      <div class="wordmark">
+        <span class="seal" aria-hidden="true">✧</span><b>Sigil Loom</b
+        ><span class="descriptor">Spell workbench</span>
+      </div>
+      <nav aria-label="Workbench links">
+        <button id="guide-open" class="quiet">Field guide</button>
+        <a
+          class="source-link"
+          href="https://github.com/sar1241/sigil-loom"
+          target="_blank"
+          rel="noopener noreferrer"
+          >GitHub <span aria-hidden="true">↗</span></a
+        >
+      </nav>
+    </header>
+    <main>
+      <aside class="library" aria-labelledby="library-title">
+        <div class="section-line">
+          <h2 id="library-title">Spell library</h2>
+          <span>6 effects</span>
+        </div>
+        <div id="library" class="spell-list"></div>
+      </aside>
+      <section class="bench" aria-labelledby="spell-name">
+        <header class="spell-head">
+          <p id="school" class="overline">Celestial</p>
+          <h1 id="spell-name">Astral Orrery</h1>
+          <p id="note">Gilded orbital bands encircle a captive star.</p>
+        </header>
+        <div id="stage" class="stage" data-surface="ink">
+          <div class="stage-top">
+            <span class="stage-label">Live preview</span>
+            <div class="surfaces" role="group" aria-label="Preview background">
+              <button
+                data-surface="ink"
+                aria-pressed="true"
+                aria-label="Ink background"
+                title="Ink background"
+              ></button>
+              <button
+                data-surface="paper"
+                aria-pressed="false"
+                aria-label="Light background"
+                title="Light background"
+              ></button>
+              <button
+                data-surface="alpha"
+                aria-pressed="false"
+                aria-label="Checkerboard background"
+                title="Checkerboard background"
+              ></button>
+            </div>
+          </div>
+          <canvas
+            id="preview"
+            width="440"
+            height="440"
+            role="img"
+            aria-label="Astral Orrery animated effect"
+          ></canvas>
+          <div class="stage-foot">
+            <span id="preview-mode">Loop</span><span id="preview-size">128 px tile</span>
+          </div>
+        </div>
+        <div class="timeline">
+          <div class="timeline-head">
+            <button id="play" class="transport" aria-label="Pause playback">
+              <span id="play-icon" aria-hidden="true">Ⅱ</span>
+            </button>
+            <label for="scrub">Timeline</label><output id="frame-count" for="scrub">01 / 24</output>
+          </div>
+          <input
+            id="scrub"
+            type="range"
+            min="0"
+            max="23"
+            step="1"
+            value="0"
+            aria-label="Animation frame"
+          />
+          <div id="film" class="film" role="group" aria-label="Jump to sampled frame"></div>
+        </div>
+      </section>
+      <aside class="inspector" aria-labelledby="inspector-title">
+        <div class="section-line"><h2 id="inspector-title">Inspector</h2></div>
+        <section class="controls">
+          <h3>Appearance</h3>
+          <div class="duo colors">
+            <label
+              ><span>Primary</span><input id="ink" type="color" aria-label="Primary color" /></label
+            ><label
+              ><span>Accent</span><input id="light" type="color" aria-label="Accent color"
+            /></label>
+          </div>
+          <label class="row-label" for="seed">Variation seed</label>
+          <div class="seed-row">
+            <input id="seed" type="number" min="0" max="999999" step="1" value="731" /><button
+              id="remix"
+              class="line-button"
+              title="Generate another seed"
+            >
+              Remix <span aria-hidden="true">⤨</span>
+            </button>
+          </div>
+        </section>
+        <section class="controls">
+          <h3>Animation</h3>
+          <fieldset>
+            <legend>Playback</legend>
+            <div class="seg">
+              <button id="loop" type="button" aria-pressed="true">Loop</button
+              ><button id="cast" type="button" aria-pressed="false">One-shot</button>
+            </div>
+          </fieldset>
+          <div class="duo">
+            <label
+              >Frames<select id="frames">
+                <option>16</option>
+                <option selected>24</option>
+                <option>32</option>
+                <option>48</option>
+              </select></label
+            >
+            <label
+              >Frame rate<select id="fps">
+                <option value="8">8 fps</option>
+                <option value="12">12 fps</option>
+                <option value="16" selected>16 fps</option>
+                <option value="24">24 fps</option>
+                <option value="30">30 fps</option>
+              </select></label
+            >
+          </div>
+        </section>
+        <section class="controls export">
+          <h3>Game export</h3>
+          <label
+            >Tile size<select id="size">
+              <option value="64">64 × 64 px</option>
+              <option value="128" selected>128 × 128 px</option>
+              <option value="192">192 × 192 px</option>
+              <option value="256">256 × 256 px</option>
+            </select></label
+          >
+          <p id="export-info"></p>
+          <button id="download" class="primary">
+            <span aria-hidden="true">↓</span> Export spell <small>.ZIP</small>
+          </button>
+          <button id="load" class="load">Open recipe…</button
+          ><input id="import" type="file" accept=".json,application/json" hidden />
+          <output id="status" role="status"></output>
+        </section>
+      </aside>
+    </main>
+    <dialog id="guide">
+      <header>
+        <p class="overline">Field guide</p>
+        <button id="guide-close" class="quiet" aria-label="Close field guide">×</button>
+      </header>
+      <h2>From spell to sprite.</h2>
+      <p>
+        Pick a spell, change its colors and seed, then scrub the timeline. A loop wraps through its
+        first frame. A one-shot begins and ends on transparent frames.
+      </p>
+      <h3>Using an export</h3>
+      <dl>
+        <dt>PNG sheet</dt>
+        <dd>
+          Slice the transparent sheet into square tiles at the selected size. Read frames left to
+          right, then top to bottom. Skip any empty cells after the final frame.
+        </dd>
+        <dt>Godot 4</dt>
+        <dd>
+          Unzip into a folder in your project. Keep the PNG beside the TSCN, then drag the scene
+          into a 2D level. Its AnimatedSprite2D plays the spell automatically.
+        </dd>
+        <dt>Atlas JSON</dt>
+        <dd>
+          The Aseprite-style JSON lists each frame rectangle and its duration in milliseconds. The
+          frame tag names the spell.
+        </dd>
+        <dt>Recipe</dt>
+        <dd>Open recipe.json here to restore the colors, seed, motion and export settings.</dd>
+      </dl>
+      <p class="guide-foot">
+        Space plays or pauses. The timeline accepts arrow keys. All rendering happens on your
+        device.
+      </p>
+    </dialog>
+    <noscript>Enable JavaScript to preview and export spells.</noscript>
+  </body>
+</html>
