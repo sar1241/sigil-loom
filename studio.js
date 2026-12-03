@@ -70,6 +70,40 @@
     library.push(button);
   }
   const drawings = [];
+  const removedDrawings = [];
+  function refreshRemoval() {
+    const last = removedDrawings.at(-1);
+    $("drawing-library").hidden = !drawings.length && !last;
+    $("deleted-drawing").hidden = !last;
+    $("deleted-message").textContent = last
+      ? "Deleted “" + last.entry.settings.glyph.name + "”."
+      : "";
+  }
+  function removeDrawing(entry) {
+    const index = drawings.indexOf(entry);
+    const wasSelected = selectedDrawing === entry;
+    removedDrawings.push({ entry, index, wasSelected });
+    drawings.splice(index, 1);
+    entry.row.remove();
+    if (wasSelected) {
+      const neighbor = drawings[index] || drawings[index - 1];
+      if (neighbor) useDrawing(neighbor.settings, neighbor);
+      else library[0].click();
+    }
+    refreshRemoval();
+    $("restore-drawing").focus();
+  }
+  $("restore-drawing").addEventListener("click", () => {
+    const action = removedDrawings.pop();
+    if (!action) return;
+    const { entry, index, wasSelected } = action;
+    $("drawings").insertBefore(entry.row, drawings[index]?.row || null);
+    drawings.splice(index, 0, entry);
+    if (wasSelected) useDrawing(entry.settings, entry);
+    else entry.button.setAttribute("aria-pressed", "false");
+    refreshRemoval();
+    entry.button.focus();
+  });
   function useDrawing(next, existing) {
     let entry = existing;
     if (!entry) {
@@ -79,9 +113,17 @@
       button.type = "button";
       button.className = "spell";
       button.append(image, label);
-      entry = { button, image, label, settings: null };
+      const row = document.createElement("div"),
+        remove = document.createElement("button");
+      row.className = "drawing-row";
+      remove.type = "button";
+      remove.className = "remove-drawing";
+      remove.textContent = "Delete";
+      row.append(button, remove);
+      entry = { row, button, remove, image, label, settings: null };
+      remove.addEventListener("click", () => removeDrawing(entry));
       drawings.push(entry);
-      $("drawings").append(button);
+      $("drawings").append(row);
       $("drawing-library").hidden = false;
       button.addEventListener("click", () => useDrawing(entry.settings, entry));
     }
@@ -179,6 +221,7 @@
     if (selectedDrawing && selectedDrawing.settings !== p) {
       selectedDrawing.settings = p;
       selectedDrawing.label.textContent = p.glyph.name;
+      selectedDrawing.remove.setAttribute("aria-label", "Delete " + p.glyph.name);
       thumbnail(selectedDrawing.image, p, 0.28);
     }
     preview.setAttribute("aria-label", preset.name + " animated effect");

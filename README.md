@@ -10,7 +10,7 @@ Make animated 2D spell effects in your browser. Pick a spell, tune its colors an
 
 Choose **Try a crescent** to put three moons in orbit. Change the copy count, radius and direction, then choose **Use spell**. In the workbench, **Remix** changes the starting angle and sparks. All engine export formats also work with your drawings.
 
-**Your drawings** keeps your spells for the current session. **Edit drawing** reopens the selected design. Use **Save recipe** before leaving the page, or send the JSON file to someone else. **Open recipe** restores the editable strokes, motion, seed, colors and export settings. Recipes from the original six presets still open.
+**Your drawings** keeps your spells for the current session. **Edit drawing** reopens the selected design. **Delete** removes one drawing from the list, and **Undo** puts it back. Use **Save recipe** before leaving the page, or send the JSON file to someone else. **Open recipe** restores the editable strokes, motion, seed, colors and export settings. Recipes from the original six presets still open.
 
 ## Make your first spell
 

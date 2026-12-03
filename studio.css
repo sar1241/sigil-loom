@@ -576,6 +576,49 @@ dialog h3 {
 #drawing-library {
   margin-top: 18px;
 }
+.drawing-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 3px;
+}
+.remove-drawing {
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  padding: 8px 4px;
+  color: #77574e;
+  font-size: 12px;
+}
+.remove-drawing:hover {
+  background: #eee3da;
+  color: #713525;
+}
+#deleted-drawing:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 8px 0;
+  font-size: 12px;
+  color: var(--quiet);
+}
+#deleted-message {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1050px) {
+  #drawings {
+    grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+  }
+}
+@media (max-width: 680px) {
+  #drawings .drawing-row {
+    flex: 0 0 132px;
+  }
+  #drawings .spell {
+    width: 100%;
+  }
+}
 #edit-drawing {
   margin-top: 9px;
 }
