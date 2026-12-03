@@ -39,6 +39,15 @@
     canvas.setAttribute("aria-hidden", "true");
     return canvas;
   }
+  function presetSettings(preset) {
+    return recipe({
+      ...p,
+      spell: preset.id,
+      seed: preset.seed,
+      ink: preset.ink,
+      light: preset.light,
+    });
+  }
   for (const preset of catalog) {
     const button = document.createElement("button"),
       image = tile(110);
@@ -54,16 +63,7 @@
     button.dataset.id = preset.id;
     button.addEventListener("click", () => {
       if (p.spell === preset.id) return;
-      selectedDrawing = null;
-      p = recipe({
-        ...p,
-        spell: preset.id,
-        seed: preset.seed,
-        ink: preset.ink,
-        light: preset.light,
-      });
-      restart();
-      sync();
+      selectRecipe(presetSettings(preset));
     });
     thumbnail(image, recipe({ spell: preset.id }), 0.17);
     $("library").append(button);
@@ -71,6 +71,41 @@
   }
   const drawings = [];
   const removedDrawings = [];
+  const drawingPrefix = "sigil-loom.drawings.v1.";
+  const selectionKey = "sigil-loom.selection.v1";
+  let storage;
+  function storageNotice(message = "") {
+    const note = $("drawing-storage");
+    note.textContent =
+      message ||
+      (drawings.some((entry) => entry.unsaved)
+        ? "Some drawings could not be saved in this browser. Select each one and use Save recipe to keep a copy."
+        : "");
+    note.hidden = !note.textContent;
+  }
+  function saveDrawing(entry) {
+    try {
+      storage.setItem(entry.key, JSON.stringify(entry.settings));
+      entry.stored = true;
+      entry.unsaved = false;
+    } catch {
+      entry.unsaved = true;
+    }
+    storageNotice();
+  }
+  function selectRecipe(settings, entry = null, remember = true) {
+    p = settings;
+    selectedDrawing = entry;
+    if (remember) {
+      try {
+        storage?.setItem(selectionKey, entry?.key || settings.spell);
+      } catch {
+        // The selection is optional. Each drawing has its own storage record.
+      }
+    }
+    restart();
+    sync();
+  }
   function refreshRemoval() {
     const last = removedDrawings.at(-1);
     $("drawing-library").hidden = !drawings.length && !last;
@@ -80,59 +115,103 @@
       : "";
   }
   function removeDrawing(entry) {
-    const index = drawings.indexOf(entry);
     const wasSelected = selectedDrawing === entry;
-    removedDrawings.push({ entry, index, wasSelected });
+    if (entry.stored) {
+      try {
+        storage.removeItem(entry.key);
+      } catch {
+        storageNotice("This browser could not delete the saved drawing. Please try again.");
+        return;
+      }
+    }
+    removedDrawings.push({ entry, wasSelected });
+    detachDrawing(entry, true);
+    $("restore-drawing").focus();
+  }
+  function detachDrawing(entry, remember) {
+    const index = drawings.indexOf(entry);
     drawings.splice(index, 1);
     entry.row.remove();
-    if (wasSelected) {
+    if (editingDrawing === entry) editingDrawing = null;
+    if (selectedDrawing === entry) {
       const neighbor = drawings[index] || drawings[index - 1];
-      if (neighbor) useDrawing(neighbor.settings, neighbor);
-      else library[0].click();
+      selectRecipe(neighbor?.settings || presetSettings(catalog[0]), neighbor || null, remember);
     }
     refreshRemoval();
-    $("restore-drawing").focus();
+    storageNotice();
   }
   $("restore-drawing").addEventListener("click", () => {
     const action = removedDrawings.pop();
     if (!action) return;
-    const { entry, index, wasSelected } = action;
-    $("drawings").insertBefore(entry.row, drawings[index]?.row || null);
-    drawings.splice(index, 0, entry);
-    if (wasSelected) useDrawing(entry.settings, entry);
+    const { entry, wasSelected } = action;
+    insertDrawing(entry);
+    entry.stored = false;
+    saveDrawing(entry);
+    if (wasSelected) selectRecipe(entry.settings, entry);
     else entry.button.setAttribute("aria-pressed", "false");
     refreshRemoval();
     entry.button.focus();
   });
+  function insertDrawing(entry) {
+    const after = drawings.findIndex((other) => other.key > entry.key);
+    $("drawings").insertBefore(entry.row, drawings[after]?.row || null);
+    if (after < 0) drawings.push(entry);
+    else drawings.splice(after, 0, entry);
+    $("drawing-library").hidden = false;
+  }
+  function makeDrawing(key, settings) {
+    const button = document.createElement("button"),
+      image = tile(110),
+      label = document.createElement("strong");
+    button.type = "button";
+    button.className = "spell";
+    button.append(image, label);
+    const row = document.createElement("div"),
+      remove = document.createElement("button");
+    row.className = "drawing-row";
+    remove.type = "button";
+    remove.className = "remove-drawing";
+    remove.textContent = "Delete";
+    row.append(button, remove);
+    const entry = {
+      key,
+      row,
+      button,
+      remove,
+      image,
+      label,
+      settings,
+      stored: false,
+      unsaved: false,
+    };
+    remove.addEventListener("click", () => removeDrawing(entry));
+    insertDrawing(entry);
+    button.setAttribute("aria-pressed", "false");
+    button.addEventListener("click", () => selectRecipe(entry.settings, entry));
+    return entry;
+  }
+  function updateDrawing(entry, settings) {
+    entry.settings = settings;
+    entry.label.textContent = settings.glyph.name;
+    entry.remove.setAttribute("aria-label", "Delete " + settings.glyph.name);
+    thumbnail(entry.image, settings, 0.28);
+  }
+  function newDrawingKey() {
+    const time = Date.now().toString(36).padStart(10, "0");
+    const suffix = crypto.getRandomValues(new Uint32Array(2)).join("-");
+    return drawingPrefix + time + "-" + suffix;
+  }
   function useDrawing(next, existing) {
-    let entry = existing;
-    if (!entry) {
-      const button = document.createElement("button"),
-        image = tile(110),
-        label = document.createElement("strong");
-      button.type = "button";
-      button.className = "spell";
-      button.append(image, label);
-      const row = document.createElement("div"),
-        remove = document.createElement("button");
-      row.className = "drawing-row";
-      remove.type = "button";
-      remove.className = "remove-drawing";
-      remove.textContent = "Delete";
-      row.append(button, remove);
-      entry = { row, button, remove, image, label, settings: null };
-      remove.addEventListener("click", () => removeDrawing(entry));
-      drawings.push(entry);
-      $("drawings").append(row);
-      $("drawing-library").hidden = false;
-      button.addEventListener("click", () => useDrawing(entry.settings, entry));
-    }
-    selectedDrawing = entry;
-    p = next;
-    restart();
-    sync();
+    const entry = existing || makeDrawing(newDrawingKey(), next);
+    updateDrawing(entry, next);
+    saveDrawing(entry);
+    selectRecipe(next, entry);
   }
   const openDrawing = SigilDrawingEditor((next) => useDrawing(next, editingDrawing));
+  $("drawing-editor").addEventListener("close", () => {
+    if (location.hash === "#draw")
+      history.replaceState(history.state, "", location.href.split("#")[0]);
+  });
   function newDrawing() {
     editingDrawing = null;
     openDrawing(recipe({ ...p, spell: "orrery" }));
@@ -218,12 +297,6 @@
     $("edit-drawing").hidden = !p.glyph;
     for (const entry of drawings)
       entry.button.setAttribute("aria-pressed", String(entry === selectedDrawing));
-    if (selectedDrawing && selectedDrawing.settings !== p) {
-      selectedDrawing.settings = p;
-      selectedDrawing.label.textContent = p.glyph.name;
-      selectedDrawing.remove.setAttribute("aria-label", "Delete " + p.glyph.name);
-      thumbnail(selectedDrawing.image, p, 0.28);
-    }
     preview.setAttribute("aria-label", preset.name + " animated effect");
     for (const key of ["ink", "light", "seed", "size", "frames", "fps"]) $(key).value = p[key];
     for (const mode of ["loop", "cast"])
@@ -282,6 +355,10 @@
     const oldFrame = frame,
       oldCount = p.frames;
     p = recipe({ ...p, ...change });
+    if (selectedDrawing) {
+      updateDrawing(selectedDrawing, p);
+      saveDrawing(selectedDrawing);
+    }
     frame = Math.round((oldFrame * (p.frames - 1)) / (oldCount - 1));
     if (change.mode) restart();
     if (change.fps) previous = elapsed = 0;
@@ -334,30 +411,30 @@
   $("guide-open").addEventListener("click", () => $("guide").showModal());
   $("guide-close").addEventListener("click", () => $("guide").close());
   $("load").addEventListener("click", () => $("import").click());
+  function parseRecipe(json) {
+    if (json.length > 1024 * 1024) throw new Error("size");
+    const raw = JSON.parse(json);
+    const custom = raw?.spell === "custom";
+    if (
+      !raw ||
+      (custom
+        ? raw.version !== 2
+        : raw.version !== 1 || !catalog.some((item) => item.id === raw.spell))
+    )
+      throw new Error("format");
+    const cleaned = recipe(raw);
+    for (const key of Object.keys(cleaned))
+      if (key !== "glyph" && raw[key] !== cleaned[key]) throw new Error("field");
+    return cleaned;
+  }
   $("import").addEventListener("change", async () => {
     const [file] = $("import").files;
     if (!file) return;
     try {
       if (file.size > 1024 * 1024) throw new Error("size");
-      const raw = JSON.parse(await file.text());
-      const custom = raw?.spell === "custom";
-      if (
-        !raw ||
-        (custom
-          ? raw.version !== 2
-          : raw.version !== 1 || !catalog.some((item) => item.id === raw.spell))
-      )
-        throw new Error("format");
-      const cleaned = recipe(raw);
-      for (const key of Object.keys(cleaned))
-        if (key !== "glyph" && raw[key] !== cleaned[key]) throw new Error("field");
-      if (custom) useDrawing(cleaned, null);
-      else {
-        selectedDrawing = null;
-        p = cleaned;
-        restart();
-        sync();
-      }
+      const cleaned = parseRecipe(await file.text());
+      if (cleaned.glyph) useDrawing(cleaned, null);
+      else selectRecipe(cleaned);
       $("status").textContent = "Recipe loaded.";
     } catch {
       $("status").textContent = "Choose a valid Sigil Loom recipe.";
@@ -410,6 +487,51 @@
       preview.width = preview.height = pixels;
       showFrame();
     }
+  }
+  function loadDrawing(key) {
+    const entry = drawings.find((item) => item.key === key);
+    const json = storage.getItem(key);
+    if (json === null) {
+      if (entry?.stored) detachDrawing(entry, false);
+      return;
+    }
+    let settings;
+    try {
+      settings = parseRecipe(json);
+      if (!settings.glyph) return;
+    } catch {
+      // A damaged record should not hide the other drawings.
+      return;
+    }
+    const restored = entry || makeDrawing(key, settings);
+    updateDrawing(restored, settings);
+    restored.stored = true;
+    restored.unsaved = false;
+    const deleted = removedDrawings.findIndex((action) => action.entry.key === key);
+    if (deleted >= 0) {
+      removedDrawings.splice(deleted, 1);
+      refreshRemoval();
+    }
+    if (selectedDrawing === restored) selectRecipe(settings, restored, false);
+  }
+  try {
+    storage = window.localStorage;
+    const keys = Object.keys(storage)
+      .filter((key) => key.startsWith(drawingPrefix))
+      .sort();
+    for (const key of keys) loadDrawing(key);
+    const last = storage.getItem(selectionKey);
+    selectedDrawing = drawings.find((entry) => entry.key === last) || null;
+    if (selectedDrawing) p = selectedDrawing.settings;
+    else if (catalog.some((preset) => preset.id === last)) p = recipe({ spell: last });
+    window.addEventListener("storage", (event) => {
+      if (event.storageArea !== storage) return;
+      if (event.key === null) {
+        for (const entry of [...drawings]) loadDrawing(entry.key);
+      } else if (event.key.startsWith(drawingPrefix)) loadDrawing(event.key);
+    });
+  } catch {
+    storageNotice("Browser storage is unavailable. Use Save recipe to keep a drawing.");
   }
   new ResizeObserver(resize).observe(preview);
   sync();
