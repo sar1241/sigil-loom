@@ -91,6 +91,25 @@ globalThis.SigilLoom = (() => {
     n = Math.imul(n ^ (n >>> 13), 0xc2b2ae35);
     return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
   }
+  function hslToHex(hue, saturation, lightness) {
+    const chroma = saturation * Math.min(lightness, 1 - lightness);
+    function channel(offset) {
+      const k = (offset + hue / 30) % 12;
+      const value = lightness - chroma * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+      return Math.round(value * 255).toString(16).padStart(2, "0");
+    }
+    return "#" + channel(0) + channel(8) + channel(4);
+  }
+  function paletteForSeed(seed) {
+    const hue = 360 * noise(seed, 0);
+    const separation = 28 + 110 * noise(seed, 1);
+    const direction = noise(seed, 2) < 0.5 ? -1 : 1;
+    const accentHue = (hue + direction * separation + 360) % 360;
+    return {
+      ink: hslToHex(hue, 0.72 + 0.2 * noise(seed, 3), 0.55 + 0.1 * noise(seed, 4)),
+      light: hslToHex(accentHue, 0.76 + 0.2 * noise(seed, 5), 0.76 + 0.1 * noise(seed, 6)),
+    };
+  }
   const colorCache = new Map();
   function rgba(hex, alpha) {
     let rgb = colorCache.get(hex);
@@ -606,6 +625,7 @@ globalThis.SigilLoom = (() => {
   return Object.freeze({
     catalog: Object.freeze(catalog),
     recipe,
+    paletteForSeed,
     draw,
     phaseAt,
     paintStrokes,

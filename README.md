@@ -17,7 +17,7 @@ Drawings stay on your device. Use **Save recipe** for a backup, to share a drawi
 ## Make your first spell
 
 1. Open the workbench, or download the repository, extract it, and open `index.html` in your browser.
-2. Select **Astral Orrery** for orbiting rings, **Cinder Vortex** for a fire spiral, or one of the four other spells. Use **Remix** to try another seed.
+2. Pick a spell and choose **Remix** to try another seed. Enable **Remix colors too** to generate a matching Primary and Accent pair with each seed change. Enter a previous seed with this option on to recover its generated colors. Turn it off to keep your palette while you explore other seeds.
 3. Select **Loop** for a continuous effect or **One-shot** for a cast that starts and ends on a transparent frame. Scrub the timeline to inspect the motion.
 4. Choose your frame count, frame rate and tile size. Select a format under **Export for** and click **Export spell**. Every ZIP includes a `recipe.json` you can reopen with **Open recipe**.
 

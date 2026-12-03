@@ -742,14 +742,19 @@ dialog h3 {
   margin: 5px 0;
   accent-color: var(--green);
 }
-.drawing-controls .check-label {
+.controls .check-label {
   display: flex;
   align-items: center;
   gap: 6px;
-  grid-column: span 2;
   min-height: 29px;
 }
-.drawing-controls input[type="checkbox"] {
+.seed-row + .check-label {
+  margin-top: 5px;
+}
+.drawing-controls .check-label {
+  grid-column: span 2;
+}
+.check-label input {
   accent-color: var(--green);
 }
 #radius-value {

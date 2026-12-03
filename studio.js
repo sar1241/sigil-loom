@@ -373,15 +373,18 @@
   for (const key of ["ink", "light"])
     $(key).addEventListener("input", () => edit({ [key]: $(key).value }));
   for (const mode of ["loop", "cast"]) $(mode).addEventListener("click", () => edit({ mode }));
+  function changeSeed(seed) {
+    const palette = $("remix-colors").checked ? SigilLoom.paletteForSeed(seed) : {};
+    edit({ seed, ...palette });
+  }
   $("seed").addEventListener("change", () => {
     const value = $("seed").valueAsNumber;
-    edit({
-      seed: Number.isFinite(value) ? Math.max(0, Math.min(999999, Math.round(value))) : p.seed,
-    });
+    if (Number.isFinite(value)) changeSeed(Math.max(0, Math.min(999999, Math.round(value))));
+    else $("seed").value = p.seed;
   });
   $("remix").addEventListener("click", () => {
     const offset = 1 + (crypto.getRandomValues(new Uint32Array(1))[0] % 999999);
-    edit({ seed: (p.seed + offset) % 1000000 });
+    changeSeed((p.seed + offset) % 1000000);
   });
   $("play").addEventListener("click", toggle);
   $("scrub").addEventListener("input", () => seek(Number($("scrub").value)));
