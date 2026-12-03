@@ -158,12 +158,17 @@ globalThis.SigilAtlas = (() => {
       ],
     };
   }
+  function assetBase(p) {
+    if (p.spell !== "custom") return p.spell + "-" + p.seed;
+    const bytes = new TextEncoder().encode(JSON.stringify(p));
+    return "glyph-" + crc32(bytes).toString(16).padStart(8, "0") + "-" + p.seed;
+  }
   async function build(raw, progress = () => {}, target = "all") {
     if (!["all", "sheet", "unity", "phaser", "godot", "sequence"].includes(target))
       throw new RangeError("Unknown export format");
     const p = recipe(raw),
       grid = layout(p),
-      base = p.spell + "-" + p.seed;
+      base = assetBase(p);
     const key = base + "-" + p.mode,
       image = base + ".png";
     const want = (format) => target === "all" || target === format;
@@ -209,5 +214,5 @@ globalThis.SigilAtlas = (() => {
     entries.push(["recipe.json", json(p)]);
     return { name: key + (target === "all" ? "" : "-" + target) + ".zip", blob: zip(entries) };
   }
-  return Object.freeze({ build, layout });
+  return Object.freeze({ build, layout, assetBase });
 })();

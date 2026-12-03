@@ -11,7 +11,21 @@
   let previous = 0,
     elapsed = 0,
     pending = 0;
-  const currentPreset = () => catalog.find((item) => item.id === p.spell);
+  let selectedDrawing = null,
+    editingDrawing = null;
+  const currentPreset = () =>
+    p.glyph
+      ? {
+          name: p.glyph.name,
+          school: "Hand-drawn",
+          note:
+            p.glyph.strokes.length +
+            (p.glyph.strokes.length === 1 ? " stroke · " : " strokes · ") +
+            p.glyph.copies +
+            " " +
+            (p.glyph.copies === 1 ? "copy" : "copies"),
+        }
+      : catalog.find((item) => item.id === p.spell);
   const film = [],
     library = [];
   function thumbnail(canvas, settings, phase) {
@@ -40,6 +54,7 @@
     button.dataset.id = preset.id;
     button.addEventListener("click", () => {
       if (p.spell === preset.id) return;
+      selectedDrawing = null;
       p = recipe({
         ...p,
         spell: preset.id,
@@ -54,6 +69,37 @@
     $("library").append(button);
     library.push(button);
   }
+  const drawings = [];
+  function useDrawing(next, existing) {
+    let entry = existing;
+    if (!entry) {
+      const button = document.createElement("button"),
+        image = tile(110),
+        label = document.createElement("strong");
+      button.type = "button";
+      button.className = "spell";
+      button.append(image, label);
+      entry = { button, image, label, settings: null };
+      drawings.push(entry);
+      $("drawings").append(button);
+      $("drawing-library").hidden = false;
+      button.addEventListener("click", () => useDrawing(entry.settings, entry));
+    }
+    selectedDrawing = entry;
+    p = next;
+    restart();
+    sync();
+  }
+  const openDrawing = SigilDrawingEditor((next) => useDrawing(next, editingDrawing));
+  function newDrawing() {
+    editingDrawing = null;
+    openDrawing(recipe({ ...p, spell: "orrery" }));
+  }
+  $("new-drawing").addEventListener("click", newDrawing);
+  $("edit-drawing").addEventListener("click", () => {
+    editingDrawing = selectedDrawing;
+    openDrawing(p);
+  });
   for (let i = 0; i < 8; i++) {
     const button = document.createElement("button"),
       image = tile(90);
@@ -127,6 +173,14 @@
     $("school").textContent = preset.school;
     $("spell-name").textContent = preset.name;
     $("note").textContent = preset.note;
+    $("edit-drawing").hidden = !p.glyph;
+    for (const entry of drawings)
+      entry.button.setAttribute("aria-pressed", String(entry === selectedDrawing));
+    if (selectedDrawing && selectedDrawing.settings !== p) {
+      selectedDrawing.settings = p;
+      selectedDrawing.label.textContent = p.glyph.name;
+      thumbnail(selectedDrawing.image, p, 0.28);
+    }
     preview.setAttribute("aria-label", preset.name + " animated effect");
     for (const key of ["ink", "light", "seed", "size", "frames", "fps"]) $(key).value = p[key];
     for (const mode of ["loop", "cast"])
@@ -154,7 +208,7 @@
       sequence: "One transparent PNG per frame, numbered in playback order.",
     };
     $("format-hint").textContent = hints[target];
-    const base = p.spell + "-" + p.seed,
+    const base = SigilAtlas.assetBase(p),
       key = base + "-" + p.mode;
     $("phaser-example").textContent = [
       "// preload()",
@@ -227,6 +281,7 @@
       event.code === "Space" &&
       !event.repeat &&
       !$("guide").open &&
+      !$("drawing-editor").open &&
       !event.target.closest("input,select,textarea,button,[contenteditable=true]")
     ) {
       event.preventDefault();
@@ -240,22 +295,50 @@
     const [file] = $("import").files;
     if (!file) return;
     try {
-      if (file.size > 4096) throw new Error("size");
+      if (file.size > 1024 * 1024) throw new Error("size");
       const raw = JSON.parse(await file.text());
-      if (!raw || raw.version !== 1 || !catalog.some((item) => item.id === raw.spell))
+      const custom = raw?.spell === "custom";
+      if (
+        !raw ||
+        (custom
+          ? raw.version !== 2
+          : raw.version !== 1 || !catalog.some((item) => item.id === raw.spell))
+      )
         throw new Error("format");
       const cleaned = recipe(raw);
       for (const key of Object.keys(cleaned))
-        if (raw[key] !== cleaned[key]) throw new Error("field");
-      p = cleaned;
-      restart();
-      sync();
+        if (key !== "glyph" && raw[key] !== cleaned[key]) throw new Error("field");
+      if (custom) useDrawing(cleaned, null);
+      else {
+        selectedDrawing = null;
+        p = cleaned;
+        restart();
+        sync();
+      }
       $("status").textContent = "Recipe loaded.";
     } catch {
-      $("status").textContent = "Choose a valid Sigil Loom v1 recipe.";
+      $("status").textContent = "Choose a valid Sigil Loom recipe.";
     } finally {
       $("import").value = "";
     }
+  });
+  function saveFile(blob, name) {
+    const url = URL.createObjectURL(blob),
+      link = document.createElement("a");
+    link.href = url;
+    link.download = name;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
+  $("save-recipe").addEventListener("click", () => {
+    const bytes = JSON.stringify(p, null, 2) + "\n";
+    saveFile(
+      new Blob([bytes], { type: "application/json" }),
+      SigilAtlas.assetBase(p) + "-" + p.mode + ".recipe.json",
+    );
+    $("status").textContent = "Recipe saved.";
   });
   $("download").addEventListener("click", async () => {
     const button = $("download"),
@@ -269,14 +352,7 @@
         },
         $("target").value,
       );
-      const url = URL.createObjectURL(blob),
-        link = document.createElement("a");
-      link.href = url;
-      link.download = name;
-      document.body.append(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      saveFile(blob, name);
       $("status").textContent = "Exported " + name;
     } catch {
       $("status").textContent = "Export failed. Try a smaller tile size.";
@@ -294,4 +370,5 @@
   }
   new ResizeObserver(resize).observe(preview);
   sync();
+  if (location.hash === "#draw") newDrawing();
 })();

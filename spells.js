@@ -453,7 +453,98 @@ globalThis.SigilLoom = (() => {
     }
     c.restore();
   }
-  const painters = { orrery, cinder, glacier, tempest, bloom, rift };
+  const glyphLimits = Object.freeze({ strokes: 32, points: 256, copies: 8, radius: 60, name: 48 });
+  const checkedGlyphs = new WeakSet();
+  const strokePaths = new WeakMap();
+  const inRange = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
+  function readGlyph(raw) {
+    if (checkedGlyphs.has(raw)) return raw;
+    if (
+      !raw ||
+      typeof raw.name !== "string" ||
+      !raw.name.trim() ||
+      raw.name.length > glyphLimits.name ||
+      !inRange(raw.copies, 1, glyphLimits.copies) ||
+      !inRange(raw.radius, 0, glyphLimits.radius) ||
+      !inRange(raw.turns, -2, 2) ||
+      typeof raw.sparks !== "boolean" ||
+      !Array.isArray(raw.strokes) ||
+      !inRange(raw.strokes.length, 1, glyphLimits.strokes)
+    )
+      throw new TypeError("Invalid drawing");
+    const strokes = raw.strokes.map((stroke) => {
+      if (
+        !stroke ||
+        !["line", "fill"].includes(stroke.kind) ||
+        !Array.isArray(stroke.points) ||
+        !inRange(stroke.points.length, 1, glyphLimits.points)
+      )
+        throw new TypeError("Invalid stroke");
+      const points = stroke.points.map((pt) => {
+        if (!Array.isArray(pt) || pt.length !== 2 || !pt.every((n) => inRange(n, 0, 255)))
+          throw new TypeError("Invalid point");
+        return Object.freeze([pt[0], pt[1]]);
+      });
+      return Object.freeze({ kind: stroke.kind, points: Object.freeze(points) });
+    });
+    const glyph = Object.freeze({
+      name: raw.name.trim(),
+      copies: raw.copies,
+      radius: raw.radius,
+      turns: raw.turns,
+      sparks: raw.sparks,
+      strokes: Object.freeze(strokes),
+    });
+    checkedGlyphs.add(glyph);
+    return glyph;
+  }
+  function paintStrokes(c, strokes, ink, light) {
+    c.lineJoin = c.lineCap = "round";
+    for (const stroke of strokes) {
+      let path = strokePaths.get(stroke);
+      const dot = stroke.points.length === 1;
+      if (!path) {
+        path = new Path2D();
+        const [x, y] = stroke.points[0];
+        if (dot) path.arc(x, y, 2.4, 0, tau);
+        else {
+          path.moveTo(x, y);
+          for (let i = 1; i < stroke.points.length; i++) path.lineTo(...stroke.points[i]);
+          if (stroke.kind === "fill") path.closePath();
+        }
+        if (Object.isFrozen(stroke)) strokePaths.set(stroke, path);
+      }
+      if (stroke.kind === "fill" || dot) {
+        c.fillStyle = rgba(ink, 0.8);
+        c.fill(path, "evenodd");
+      }
+      c.lineWidth = 8;
+      c.strokeStyle = rgba(ink, 0.24);
+      c.stroke(path);
+      c.lineWidth = 4;
+      c.strokeStyle = ink;
+      c.stroke(path);
+      c.lineWidth = 1.25;
+      c.strokeStyle = light;
+      c.stroke(path);
+    }
+  }
+  function custom(c, u, t, p) {
+    const g = p.glyph;
+    const angle = g.turns * t + (g.radius || g.turns ? p.rand(11) * tau : 0);
+    // The full drawing square and its widest outline fit at every orbital angle.
+    const scale = (86 - g.radius) / 188;
+    for (let i = 0; i < g.copies; i++) {
+      c.save();
+      c.rotate(angle + (i * tau) / g.copies);
+      c.translate(g.radius, 0);
+      c.scale(scale, scale);
+      c.translate(-127.5, -127.5);
+      paintStrokes(c, g.strokes, p.ink, p.light);
+      c.restore();
+    }
+  }
+  const painters = { orrery, cinder, glacier, tempest, bloom, rift, custom };
   const sizes = [64, 128, 192, 256],
     counts = [16, 24, 32, 48],
     rates = [8, 12, 16, 24, 30];
@@ -462,11 +553,13 @@ globalThis.SigilLoom = (() => {
   function recipe(raw = {}) {
     if (!raw || typeof raw !== "object") raw = {};
     const preset = catalog.find((p) => p.id === raw.spell) || catalog[0];
+    const glyph = raw.spell === "custom" ? readGlyph(raw.glyph) : null;
     const seed =
       Number.isInteger(raw.seed) && raw.seed >= 0 && raw.seed <= 999999 ? raw.seed : preset.seed;
     return {
-      version: 1,
-      spell: preset.id,
+      version: glyph ? 2 : 1,
+      spell: glyph ? "custom" : preset.id,
+      ...(glyph ? { glyph } : {}),
       seed,
       ink: ownColor(raw.ink, preset.ink),
       light: ownColor(raw.light, preset.light),
@@ -492,7 +585,8 @@ globalThis.SigilLoom = (() => {
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     painters[p.spell](ctx, u, u * tau, { ...p, rand });
-    for (let i = 0; i < 27; i++) {
+    const sparks = p.glyph && !p.glyph.sparks ? 0 : 27;
+    for (let i = 0; i < sparks; i++) {
       const life = fract(u + rand(500 + i)),
         angle = rand(540 + i) * tau + 0.13 * sin(life * tau);
       const [x, y] = at(angle, 53 + life * 29 + rand(580 + i) * 3);
@@ -509,5 +603,12 @@ globalThis.SigilLoom = (() => {
     ctx.restore();
   }
   const phaseAt = (p, frame) => frame / (p.mode === "cast" ? p.frames - 1 : p.frames);
-  return Object.freeze({ catalog: Object.freeze(catalog), recipe, draw, phaseAt });
+  return Object.freeze({
+    catalog: Object.freeze(catalog),
+    recipe,
+    draw,
+    phaseAt,
+    paintStrokes,
+    glyphLimits,
+  });
 })();

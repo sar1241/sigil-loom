@@ -4,6 +4,14 @@ Make animated 2D spell effects in your browser. Pick a spell, tune its colors an
 
 **[Open the spell workbench](https://sar1241.github.io/sigil-loom/)**
 
+## Draw your own spell
+
+[Open the drawing editor](https://sar1241.github.io/sigil-loom/#draw) or choose **Draw a spell** in the library. Sketch with a mouse, finger or pen. **Brush** draws open lines, and **Filled shape** closes the outline when you lift the pointer.
+
+Choose **Try a crescent** to put three moons in orbit. Change the copy count, radius and direction, then choose **Use spell**. In the workbench, **Remix** changes the starting angle and sparks. All engine export formats also work with your drawings.
+
+**Your drawings** keeps your spells for the current session. **Edit drawing** reopens the selected design. Use **Save recipe** before leaving the page, or send the JSON file to someone else. **Open recipe** restores the editable strokes, motion, seed, colors and export settings. Recipes from the original six presets still open.
+
 ## Make your first spell
 
 1. Open the workbench, or download the repository, extract it, and open `index.html` in your browser.

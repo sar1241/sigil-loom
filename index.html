@@ -19,6 +19,7 @@
     <script src="spells.js" defer></script>
     <script src="aseprite.js" defer></script>
     <script src="atlas.js" defer></script>
+    <script src="editor.js" defer></script>
     <script src="studio.js" defer></script>
   </head>
   <body>
@@ -42,15 +43,23 @@
       <aside class="library" aria-labelledby="library-title">
         <div class="section-line">
           <h2 id="library-title">Spell library</h2>
-          <span>6 effects</span>
+          <span>6 presets</span>
         </div>
+        <button id="new-drawing" class="draw-entry">
+          <span aria-hidden="true">＋</span> Draw a spell
+        </button>
         <div id="library" class="spell-list"></div>
+        <section id="drawing-library" hidden>
+          <div class="section-line"><h2>Your drawings</h2></div>
+          <div id="drawings" class="spell-list"></div>
+        </section>
       </aside>
       <section class="bench" aria-labelledby="spell-name">
         <header class="spell-head">
           <p id="school" class="overline">Celestial</p>
           <h1 id="spell-name">Astral Orrery</h1>
           <p id="note">Gilded orbital bands encircle a captive star.</p>
+          <button id="edit-drawing" class="quiet" hidden>Edit drawing</button>
         </header>
         <div id="stage" class="stage" data-surface="ink">
           <div class="stage-top">
@@ -183,12 +192,79 @@
           <button id="download" class="primary">
             <span aria-hidden="true">↓</span> Export spell <small>.ZIP</small>
           </button>
-          <button id="load" class="load">Open recipe…</button
-          ><input id="import" type="file" accept=".json,application/json" hidden />
+          <div class="recipe-actions">
+            <button id="save-recipe" class="load">Save recipe</button
+            ><button id="load" class="load">Open recipe…</button>
+          </div>
+          <input id="import" type="file" accept=".json,application/json" hidden />
           <output id="status" role="status"></output>
         </section>
       </aside>
     </main>
+    <dialog id="drawing-editor" aria-labelledby="editor-title">
+      <header>
+        <h2 id="editor-title">Draw a spell</h2>
+        <button id="editor-cancel" class="quiet" aria-label="Cancel editing">Cancel</button>
+      </header>
+      <div class="edit-panes">
+        <section>
+          <div class="pane-head">
+            <h3>Drawing</h3>
+            <select id="pen" aria-label="Drawing tool">
+              <option value="line">Brush</option>
+              <option value="fill">Filled shape</option>
+            </select>
+          </div>
+          <div class="pad-wrap">
+            <canvas id="pad" width="512" height="512" aria-label="Freehand drawing pad"></canvas
+            ><span id="pad-hint">Draw here with a mouse, pen or finger</span>
+          </div>
+          <div class="pad-tools">
+            <button id="undo-stroke" class="quiet">Undo</button
+            ><button id="redo-stroke" class="quiet">Redo</button
+            ><button id="clear-strokes" class="quiet">Clear</button>
+          </div>
+        </section>
+        <section>
+          <div class="pane-head">
+            <h3>In motion</h3>
+            <button id="crescent" class="quiet">Try a crescent</button>
+          </div>
+          <div class="motion-wrap">
+            <canvas
+              id="motion"
+              width="480"
+              height="480"
+              aria-label="Animated drawing preview"
+            ></canvas>
+          </div>
+        </section>
+      </div>
+      <div class="drawing-controls controls">
+        <label>Spell name<input id="glyph-name" maxlength="48" value="My spell" /></label>
+        <label>Copies<select id="copies"></select></label>
+        <label
+          >Orbit<select id="turns">
+            <option value="-2">Reverse ×2</option>
+            <option value="-1">Reverse</option>
+            <option value="0">Still</option>
+            <option value="1" selected>Forward</option>
+            <option value="2">Forward ×2</option>
+          </select></label
+        >
+        <label
+          >Orbit radius <output id="radius-value" for="radius">40</output
+          ><input id="radius" type="range" min="0" max="60" value="40"
+        /></label>
+        <label class="check-label"
+          ><input id="sparks" type="checkbox" checked /> Seeded sparks</label
+        >
+      </div>
+      <footer>
+        <p id="edit-message" role="status"></p>
+        <button id="apply-drawing" class="primary">Use spell</button>
+      </footer>
+    </dialog>
     <dialog id="guide">
       <header>
         <p class="overline">Field guide</p>
@@ -238,7 +314,10 @@
           frame tag names the spell.
         </dd>
         <dt>Recipe</dt>
-        <dd>Open recipe.json here to restore the colors, seed, motion and export settings.</dd>
+        <dd>
+          Save a recipe to share a drawing or keep it between sessions. Open its JSON file to
+          restore the strokes, colors, seed, motion and export settings.
+        </dd>
       </dl>
       <p class="guide-foot">
         Space plays or pauses. The timeline accepts arrow keys. All rendering happens on your
