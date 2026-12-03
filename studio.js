@@ -136,8 +136,37 @@
     $("preview-size").textContent = p.size + " px tile";
     const grid = SigilAtlas.layout(p);
     const seconds = Number((p.frames / p.fps).toFixed(2));
+    const target = $("target").value;
+    const tileOnly = target === "sequence" || target === "unity";
     $("export-info").textContent =
-      grid.width + " × " + grid.height + " px sheet · " + seconds + " s";
+      (tileOnly
+        ? p.size + " × " + p.size + " px frames"
+        : grid.width + " × " + grid.height + " px sheet") +
+      " · " +
+      seconds +
+      " s";
+    const hints = {
+      all: "Sheet, Unity animation, Phaser data, Godot scene and numbered PNGs.",
+      sheet: "Transparent PNG sheet and JSON frame rectangles.",
+      unity: "One tagged .aseprite file for Unity’s 2D Aseprite Importer.",
+      phaser: "Texture atlas and playback JSON. The field guide includes the loader calls.",
+      godot: "An AnimatedSprite2D scene with its sheet texture.",
+      sequence: "One transparent PNG per frame, numbered in playback order.",
+    };
+    $("format-hint").textContent = hints[target];
+    const base = p.spell + "-" + p.seed,
+      key = base + "-" + p.mode;
+    $("phaser-example").textContent = [
+      "// preload()",
+      'this.load.atlas("' + key + '",',
+      '  "' + base + '.png", "' + base + '.json");',
+      'this.load.animation("' + key + '-data",',
+      '  "' + key + '.phaser.json");',
+      "",
+      "// create()",
+      'this.add.sprite(160, 120, "' + key + '", "0")',
+      '  .play("' + key + '");',
+    ].join("\n");
     library.forEach((button) =>
       button.setAttribute("aria-pressed", String(button.dataset.id === p.spell)),
     );
@@ -163,6 +192,10 @@
   }
   for (const key of ["size", "frames", "fps"])
     $(key).addEventListener("change", () => edit({ [key]: Number($(key).value) }));
+  $("target").addEventListener("change", () => {
+    $("status").textContent = "";
+    sync();
+  });
   for (const key of ["ink", "light"])
     $(key).addEventListener("input", () => edit({ [key]: $(key).value }));
   for (const mode of ["loop", "cast"]) $(mode).addEventListener("click", () => edit({ mode }));
@@ -229,9 +262,13 @@
       snapshot = { ...p };
     button.disabled = true;
     try {
-      const { name, blob } = await SigilAtlas.build(snapshot, (n, total) => {
-        $("status").textContent = "Rendering " + n + " / " + total;
-      });
+      const { name, blob } = await SigilAtlas.build(
+        snapshot,
+        (n, total) => {
+          $("status").textContent = "Rendering " + n + " / " + total;
+        },
+        $("target").value,
+      );
       const url = URL.createObjectURL(blob),
         link = document.createElement("a");
       link.href = url;

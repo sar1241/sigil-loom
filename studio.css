@@ -465,6 +465,20 @@ legend {
   font: 11px/1.45 var(--mono);
   color: var(--quiet);
 }
+#format-hint {
+  font:
+    12px/1.4 "Segoe UI",
+    system-ui,
+    sans-serif;
+  margin: 6px 0 12px;
+}
+#phaser-example {
+  max-width: 100%;
+  overflow-x: auto;
+  border-left: 2px solid var(--line);
+  padding: 8px;
+  font: 12px/1.5 var(--mono);
+}
 .primary {
   width: 100%;
   display: flex;

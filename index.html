@@ -11,12 +11,13 @@
     />
     <meta
       name="description"
-      content="Six seedable magic effects. Compose, scrub, and export transparent sprite sheets and Godot scenes, entirely offline."
+      content="Make animated spell assets for Unity, Phaser, Godot and other engines. Export sprite sheets, individual PNG frames and tagged Aseprite animations offline."
     />
     <title>Sigil Loom · Spell workbench</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="studio.css" />
     <script src="spells.js" defer></script>
+    <script src="aseprite.js" defer></script>
     <script src="atlas.js" defer></script>
     <script src="studio.js" defer></script>
   </head>
@@ -158,6 +159,18 @@
         </section>
         <section class="controls export">
           <h3>Game export</h3>
+          <label class="target-label"
+            >Export for
+            <select id="target" aria-describedby="format-hint">
+              <option value="all">All formats</option>
+              <option value="sheet">Universal sprite sheet</option>
+              <option value="unity">Unity · Aseprite animation</option>
+              <option value="phaser">Phaser 3 · atlas + animation</option>
+              <option value="godot">Godot 4 · animated scene</option>
+              <option value="sequence">PNG sequence · other engines</option>
+            </select>
+          </label>
+          <p id="format-hint"></p>
           <label
             >Tile size<select id="size">
               <option value="64">64 × 64 px</option>
@@ -188,6 +201,27 @@
       </p>
       <h3>Using an export</h3>
       <dl>
+        <dt>Unity</dt>
+        <dd>
+          Install <strong>2D Aseprite Importer</strong> in Package Manager. Copy the
+          <code>.aseprite</code> file into <code>Assets</code>. Select
+          <strong>Animated Sprite</strong> import mode and enable
+          <strong>Animation Clips</strong> and <strong>Model Prefab</strong>. Drag the imported
+          prefab into your scene. The tag carries the loop or one-shot setting.
+        </dd>
+        <dt>Phaser 3</dt>
+        <dd>
+          Keep each unpacked spell in its own asset folder. This example uses the current spell and
+          assumes its files are in the game page's directory. Adjust the URLs for your asset folder.
+          <pre id="phaser-example"></pre>
+        </dd>
+        <dt>Numbered PNG frames</dt>
+        <dd>
+          Use the images in <code>frames/</code> with engines that accept image sequences. In Unreal
+          with Paper 2D enabled, import them as textures, create sprites, then select the numbered
+          sprites and create a Flipbook. Set its frame rate from the recipe, set looping on the
+          playback component, and use a translucent sprite material to preserve soft glow.
+        </dd>
         <dt>PNG sheet</dt>
         <dd>
           Slice the transparent sheet into square tiles at the selected size. Read frames left to

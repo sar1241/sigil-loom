@@ -19,6 +19,8 @@ globalThis.SigilAtlas = (() => {
     w: p.size,
     h: p.size,
   });
+  const durationMs = (p, i) =>
+    Math.round(((i + 1) * 1000) / p.fps) - Math.round((i * 1000) / p.fps);
   function metadata(p, grid, image) {
     const frames = {};
     for (let i = 0; i < p.frames; i++) {
@@ -28,7 +30,7 @@ globalThis.SigilAtlas = (() => {
         trimmed: false,
         spriteSourceSize: { x: 0, y: 0, w: p.size, h: p.size },
         sourceSize: { w: p.size, h: p.size },
-        duration: Math.round(((i + 1) * 1000) / p.fps) - Math.round((i * 1000) / p.fps),
+        duration: durationMs(p, i),
       };
     }
     return {
@@ -134,43 +136,78 @@ globalThis.SigilAtlas = (() => {
     fv.setUint32(16, offset, true);
     return new Blob([...files, ...directory, footer], { type: "application/zip" });
   }
-  async function build(raw, progress = () => {}) {
+  async function pngBytes(canvas) {
+    const blob = await new Promise((resolve, reject) =>
+      canvas.toBlob(
+        (value) => (value ? resolve(value) : reject(new Error("PNG encoding failed"))),
+        "image/png",
+      ),
+    );
+    return new Uint8Array(await blob.arrayBuffer());
+  }
+  function phaserAnimation(p, key) {
+    return {
+      anims: [
+        {
+          key,
+          type: "frame",
+          frameRate: p.fps,
+          repeat: p.mode === "loop" ? -1 : 0,
+          frames: Array.from({ length: p.frames }, (_, i) => ({ key, frame: String(i) })),
+        },
+      ],
+    };
+  }
+  async function build(raw, progress = () => {}, target = "all") {
+    if (!["all", "sheet", "unity", "phaser", "godot", "sequence"].includes(target))
+      throw new RangeError("Unknown export format");
     const p = recipe(raw),
       grid = layout(p),
       base = p.spell + "-" + p.seed;
-    const image = base + ".png",
-      canvas = document.createElement("canvas");
-    canvas.width = grid.width;
-    canvas.height = grid.height;
-    const ctx = canvas.getContext("2d");
+    const key = base + "-" + p.mode,
+      image = base + ".png";
+    const want = (format) => target === "all" || target === format;
+    const entries = [],
+      aseFrames = [];
+    const encoder = new TextEncoder(),
+      json = (value) => encoder.encode(JSON.stringify(value, null, 2) + "\n");
+    const tile = document.createElement("canvas");
+    tile.width = tile.height = p.size;
+    const ctx = tile.getContext("2d", { willReadFrequently: true });
+    const sheet = document.createElement("canvas");
+    const needsSheet = want("sheet") || want("phaser") || want("godot");
+    if (needsSheet) {
+      sheet.width = grid.width;
+      sheet.height = grid.height;
+    }
+    const sheetCtx = needsSheet ? sheet.getContext("2d") : null;
     for (let i = 0; i < p.frames; i++) {
-      const { x, y } = rect(p, grid, i);
-      ctx.save();
-      ctx.translate(x, y);
+      ctx.clearRect(0, 0, p.size, p.size);
       draw(ctx, p, phaseAt(p, i), p.size);
-      ctx.restore();
+      const { x, y } = rect(p, grid, i);
+      if (sheetCtx) sheetCtx.drawImage(tile, x, y);
+      if (want("unity")) {
+        const pixels = ctx.getImageData(0, 0, p.size, p.size).data;
+        aseFrames.push(await SigilAseprite.frame(p, key, i, durationMs(p, i), pixels));
+      }
+      if (want("sequence"))
+        entries.push([
+          "frames/" + key + "-" + String(i).padStart(3, "0") + ".png",
+          await pngBytes(tile),
+        ]);
       if (i % 6 === 5 || i === p.frames - 1) {
         progress(i + 1, p.frames);
         await new Promise((done) => setTimeout(done, 0));
       }
     }
-    const png = await new Promise((resolve, reject) =>
-      canvas.toBlob(
-        (blob) => (blob ? resolve(blob) : reject(new Error("PNG encoding failed"))),
-        "image/png",
-      ),
-    );
-    const encoder = new TextEncoder(),
-      json = (data) => encoder.encode(JSON.stringify(data, null, 2) + "\n");
-    return {
-      name: base + "-" + p.mode + ".zip",
-      blob: zip([
-        [image, new Uint8Array(await png.arrayBuffer())],
-        [base + ".json", json(metadata(p, grid, image))],
-        [base + ".tscn", encoder.encode(godotScene(p, grid, image))],
-        ["recipe.json", json(p)],
-      ]),
-    };
+    if (needsSheet) entries.push([image, await pngBytes(sheet)]);
+    if (want("sheet") || want("phaser"))
+      entries.push([base + ".json", json(metadata(p, grid, image))]);
+    if (want("phaser")) entries.push([key + ".phaser.json", json(phaserAnimation(p, key))]);
+    if (want("godot")) entries.push([base + ".tscn", encoder.encode(godotScene(p, grid, image))]);
+    if (want("unity")) entries.push([key + ".aseprite", await SigilAseprite.encode(p, aseFrames)]);
+    entries.push(["recipe.json", json(p)]);
+    return { name: key + (target === "all" ? "" : "-" + target) + ".zip", blob: zip(entries) };
   }
   return Object.freeze({ build, layout });
 })();
